@@ -9,3 +9,25 @@ Terminal revenue grows by the perpetual growth assumption. Terminal FCFF uses th
 Three scenarios vary explicit revenue growth at fixed common assumptions. Sensitivity holds base growth constant and varies WACC and terminal growth. Scenarios are hypotheses, not probabilities. Data completeness describes required fields; it does not estimate valuation accuracy. Prices and bridge inputs are not sourced market feeds.
 
 Method reference: [Aswath Damodaran, questions on discounted cash flow](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/valquestions.htm).
+
+## Filing-based starting points
+
+The Valuation tab can apply suggestions from the selected issuer and cutoff. It discloses the source facts before the analyst chooses to use them. Scenario starting points are the minimum, median and maximum of three to five consecutive annual revenue growth rates ending in the latest annual period. A gap, duplicate fiscal end or missing year truncates the window. Rates outside the model's supported range suppress the growth suggestions. An extreme or cyclical year can make the historical range a poor forecast.
+
+The operating margin uses the latest annual operating income and revenue. The effective tax rate uses tax expense and positive continuing-operations pretax income from the same annual filing, subject to differences in scope and unusual tax items. Both are historical proxies. The share count is the most recent eligible reported DEI common share count by measurement date, including interim filings. Later publicly available revisions take precedence for that date. Check subsequent splits, repurchases, issuance and dilution before treating it as common-equivalent shares.
+
+## Equity bridge worksheet
+
+The worksheet uses the latest eligible annual balance sheet, even if a newer interim filing exists. Inspect source amounts, units and dates before applying a suggestion. Share counts can have a different measurement date. Check for subsequent transactions.
+
+The borrowing subtotal adds reported short-term borrowings, current term debt and noncurrent term debt. Commercial paper substitutes for an absent short-term borrowing tag and can omit other short-term debt. The worksheet requires all three components from one filing, excludes conflicting or invalid inputs, and accepts a reported zero. Review lease obligations and unmapped debt before using the subtotal.
+
+The cash pool starts with cash and equivalents. The analyst can include current and noncurrent marketable securities individually after reviewing whether they are liquid, unrestricted and surplus to operations. Excess cash equals the greater of zero and the selected pool less the analyst’s operating reserve. The worksheet accepts the reserve in millions of USD and fills the valuation in whole USD. A reserve above the pool leaves zero surplus. Any funding shortfall requires separate analysis.
+
+Each Use button copies one reviewed assumption into the editable model. Reapply after changing the worksheet. The analyst supplies a dated price and reviews other net claims, including preferred equity and minority interests net of other nonoperating assets. Zero claims requires an explicit choice. Missing filing amounts remain unavailable. The worksheet does not retrieve prices or adjust for events after the filing.
+
+## Industrial and finance segment bridge v1
+
+The reviewed model profile is keyed by issuer CIK. Ford uses an industrial enterprise value excluding Ford Credit and an independently estimated Ford Credit equity value after its funding obligations. Add industrial excess cash and subtract industrial debt from industrial enterprise value. Add finance equity, subtract other net claims outside both estimates, and divide by common-equivalent shares. The UI accepts USD millions and millions of shares. The Go API accepts whole nominal USD and shares. Every input including a zero balance requires an explicit value. Keep values on one valuation date, use consistent lease and pension treatment, and reconcile share rights. Example with synthetic numbers in millions: industrial operations 100, industrial excess cash 15, industrial debt 40, finance equity 20, other claims 5, shares 10. Industrial equity is 75, combined equity is 90 and value is $9 per share.
+
+Profiles are curated research guidance, applied across cutoffs, and do not automatically infer subsidiary economics or historical segment composition. Reconcile the actual segment perimeter to the selected filing. Ford separately reports its debt excluding Ford Credit and the lender’s own funding. [Ford quarterly filing, Note 12 and liquidity discussion](https://www.sec.gov/Archives/edgar/data/37996/000003799626000191/f-20260930.htm)

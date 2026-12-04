@@ -109,6 +109,9 @@ func scenario(name string, r, g float64, a Assumptions) Scenario {
 }
 func Calculate(c securities.Company, asOf time.Time, p statements.Period, a Assumptions) (Result, error) {
 	var z Result
+	if review := c.ModelReview(); review != nil {
+		return z, fmt.Errorf("%s requires %s. %s", c.Name, review.Method, review.Reason)
+	}
 	if !c.Applicable() {
 		return z, errors.New("requires a classified single-listed operating company; specialist and multi-class issuers need separate review")
 	}

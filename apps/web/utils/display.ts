@@ -1,5 +1,13 @@
 export const labels: Record<string, string> = {
   revenue: "Revenue",
+  tax_expense: "Income tax expense",
+  pretax_income: "Pretax income from continuing operations",
+  commercial_paper: "Commercial paper",
+  short_borrowings: "Short-term borrowings",
+  current_term_debt: "Current portion of long-term debt",
+  noncurrent_term_debt: "Noncurrent long-term debt",
+  securities_current: "Current marketable securities",
+  securities_noncurrent: "Noncurrent marketable securities",
   gross_profit: "Gross profit",
   operating_income: "Operating income",
   net_income: "Net income",

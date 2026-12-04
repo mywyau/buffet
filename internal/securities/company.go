@@ -22,5 +22,5 @@ type Company struct {
 
 func (c Company) Applicable() bool {
 	sic, err := strconv.Atoi(c.SIC)
-	return err == nil && sic >= 100 && sic < 9000 && !(sic >= 6000 && sic < 7000) && sic != 6770 && len(c.Tickers) == 1 && !strings.Contains(strings.ToLower(c.Industry), "real estate investment trust")
+	return c.ModelReview() == nil && err == nil && sic >= 100 && sic < 9000 && !(sic >= 6000 && sic < 7000) && sic != 6770 && len(c.Tickers) == 1 && !strings.Contains(strings.ToLower(c.Industry), "real estate investment trust")
 }

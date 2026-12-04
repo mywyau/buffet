@@ -22,6 +22,14 @@ var Mappings = []Mapping{
 	{"net_income", "USD", "us-gaap:NetIncomeLoss", false, 0},
 	{"operating_cash", "USD", "us-gaap:NetCashProvidedByUsedInOperatingActivities", false, 0},
 	{"capex", "USD", "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment", false, 0},
+	{"tax_expense", "USD", "us-gaap:IncomeTaxExpenseBenefit", false, 0},
+	{"pretax_income", "USD", "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", false, 0},
+	{"commercial_paper", "USD", "us-gaap:CommercialPaper", true, 0},
+	{"short_borrowings", "USD", "us-gaap:ShortTermBorrowings", true, 0},
+	{"current_term_debt", "USD", "us-gaap:LongTermDebtCurrent", true, 0},
+	{"noncurrent_term_debt", "USD", "us-gaap:LongTermDebtNoncurrent", true, 0},
+	{"securities_current", "USD", "us-gaap:MarketableSecuritiesCurrent", true, 0},
+	{"securities_noncurrent", "USD", "us-gaap:MarketableSecuritiesNoncurrent", true, 0},
 	{"assets", "USD", "us-gaap:Assets", true, 0}, {"liabilities", "USD", "us-gaap:Liabilities", true, 0},
 	{"equity_including_nci", "USD", "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", true, 0},
 	{"current_assets", "USD", "us-gaap:AssetsCurrent", true, 0}, {"current_liabilities", "USD", "us-gaap:LiabilitiesCurrent", true, 0},
@@ -140,4 +148,41 @@ func History(facts []Fact, cutoff time.Time) []Period {
 		return out[i].End > out[j].End
 	})
 	return out
+}
+
+// Snapshot keeps cover-page share counts on their own measurement date.
+type Snapshot struct {
+	Periods        []Period
+	ReportedShares *Fact
+}
+
+func Select(facts []Fact, cutoff time.Time) Snapshot {
+	s := Snapshot{Periods: History(facts, cutoff)}
+	var best *Fact
+	ambiguous := false
+	for i := range facts {
+		f := &facts[i]
+		if f.Metric != "shares_outstanding" || f.Unit != "shares" || f.Start != "" || f.Available.After(cutoff) || f.End > cutoff.UTC().Format(time.DateOnly) {
+			continue
+		}
+		switch f.Form {
+		case "10-Q", "10-Q/A", "10-K", "10-K/A":
+		default:
+			continue
+		}
+		if best == nil || f.End > best.End || (f.End == best.End && f.Available.After(best.Available)) {
+			best = f
+			ambiguous = false
+		} else if f.End == best.End && f.Available.Equal(best.Available) {
+			if !sameValue(f.Value, best.Value) {
+				ambiguous = true
+			} else if f.Accession > best.Accession {
+				best = f
+			}
+		}
+	}
+	if best != nil && !ambiguous && best.Number() > 0 {
+		s.ReportedShares = best
+	}
+	return s
 }

@@ -34,26 +34,26 @@ func Companies(ctx context.Context, db *pgxpool.Pool) ([]securities.Company, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[securities.Company])
 }
-func Snapshot(ctx context.Context, db *pgxpool.Pool, cik string, t time.Time) (securities.Company, []statements.Period, error) {
+func Snapshot(ctx context.Context, db *pgxpool.Pool, cik string, t time.Time) (securities.Company, statements.Snapshot, error) {
 	var c securities.Company
 	tx, e := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if e != nil {
-		return c, nil, e
+		return c, statements.Snapshot{}, e
 	}
 	defer tx.Rollback(ctx)
 	e = tx.QueryRow(ctx, "SELECT "+companyFields+" FROM company WHERE cik=$1", cik).Scan(&c.CIK, &c.Name, &c.SIC, &c.Industry, &c.Tickers, &c.Exchanges, &c.Source)
 	if e != nil {
-		return c, nil, e
+		return c, statements.Snapshot{}, e
 	}
-	rows, e := tx.Query(ctx, `SELECT metric,taxonomy_tag,unit,coalesce(period_start::text,''),period_end::text,form,accession,filed::text,available_at,availability_basis,value::text,raw_hash,coalesce(submission_hash,''),fy,fp,priority FROM observation WHERE cik=$1 AND available_at<=$2 AND mapping_version=1 AND form IN ('10-K','10-K/A') AND (period_start IS NULL OR period_end-period_start BETWEEN 349 AND 379)`, cik, t)
+	rows, e := tx.Query(ctx, `SELECT metric,taxonomy_tag,unit,coalesce(period_start::text,''),period_end::text,form,accession,filed::text,available_at,availability_basis,value::text,raw_hash,coalesce(submission_hash,''),fy,fp,priority FROM observation WHERE cik=$1 AND available_at<=$2 AND mapping_version=1 AND ((form IN ('10-K','10-K/A') AND (period_start IS NULL OR period_end-period_start BETWEEN 349 AND 379)) OR (metric='shares_outstanding' AND form IN ('10-Q','10-Q/A')))`, cik, t)
 	if e != nil {
-		return c, nil, e
+		return c, statements.Snapshot{}, e
 	}
 	facts, e := pgx.CollectRows(rows, pgx.RowToStructByPos[statements.Fact])
 	if e != nil {
-		return c, nil, e
+		return c, statements.Snapshot{}, e
 	}
-	return c, statements.History(facts, t), tx.Commit(ctx)
+	return c, statements.Select(facts, t), tx.Commit(ctx)
 }
 func Save(ctx context.Context, conn *pgxpool.Conn, b providers.Bundle, job int64) error {
 	tx, e := conn.Begin(ctx)

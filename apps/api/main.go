@@ -13,6 +13,7 @@ import (
 	"hypnoshroom.local/research/internal/statements"
 	"hypnoshroom.local/research/internal/store"
 	"hypnoshroom.local/research/internal/valuation"
+
 	"io"
 	"log/slog"
 	"mime"
@@ -28,7 +29,7 @@ import (
 type api struct {
 	db       *pgxpool.Pool
 	objects  store.Objects
-	snapshot func(context.Context, string, time.Time) (securities.Company, []statements.Period, error)
+	snapshot func(context.Context, string, time.Time) (securities.Company, statements.Snapshot, error)
 }
 type periodView struct {
 	statements.Period
@@ -72,24 +73,24 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	return true
 }
-func (a api) history(w http.ResponseWriter, r *http.Request) (securities.Company, []statements.Period, time.Time, bool) {
+func (a api) history(w http.ResponseWriter, r *http.Request) (securities.Company, statements.Snapshot, time.Time, bool) {
 	var c securities.Company
 	var t time.Time
 	var e error
 	cik := r.PathValue("cik")
 	if !securities.ValidCIK(cik) {
 		fail(w, 400, "Expected ten-digit CIK")
-		return c, nil, t, false
+		return c, statements.Snapshot{}, t, false
 	}
 	if t, e = time.Parse(time.RFC3339, r.URL.Query().Get("asOf")); e != nil {
 		fail(w, 400, "asOf must be an RFC 3339 timestamp")
-		return c, nil, t, false
+		return c, statements.Snapshot{}, t, false
 	}
 	t = t.UTC()
 	c, periods, e := a.snapshot(r.Context(), cik, t)
 	if e != nil {
 		dbError(w, e)
-		return c, nil, t, false
+		return c, statements.Snapshot{}, t, false
 	}
 	return c, periods, t, true
 }
@@ -111,51 +112,59 @@ func (a api) routes() http.Handler {
 		send(w, 200, cs)
 	})
 	m.HandleFunc("GET /api/companies/{cik}", func(w http.ResponseWriter, r *http.Request) {
-		c, ps, t, ok := a.history(w, r)
-		if !ok {
-			return
+		v, ok := a.basis(w, r)
+		if ok {
+			send(w, 200, v)
 		}
-		views := []periodView{}
-		for _, p := range ps {
-			views = append(views, periodView{p, fundamentals.Calculate(p)})
-		}
-		send(w, 200, map[string]any{"company": c, "asOf": t, "periods": views, "applicable": c.Applicable()})
 	})
 	m.HandleFunc("POST /api/companies/{cik}/valuation", func(w http.ResponseWriter, r *http.Request) {
 		var fields map[string]*json.RawMessage
 		if !decode(w, r, &fields) {
 			return
 		}
-		for _, k := range []string{"years", "bear", "base", "bull", "margin", "tax", "reinvestment", "wacc", "terminal", "excessCash", "debt", "otherClaims", "shares", "price"} {
-			if fields[k] == nil {
-				fail(w, 422, "Missing analyst assumption: "+k)
-				return
-			}
-		}
-		var config valuation.Assumptions
-		data, _ := json.Marshal(fields)
-		if len(fields) != 14 || json.Unmarshal(data, &config) != nil {
-			fail(w, 400, "Expected numeric valuation assumptions")
-			return
-		}
-		c, ps, t, ok := a.history(w, r)
+		v, ok := a.basis(w, r)
 		if !ok {
 			return
 		}
-		if len(ps) == 0 {
-			fail(w, 422, "No annual statements by cutoff")
+		result, ok := calculate(w, v, fields)
+		if ok {
+			send(w, 200, result)
+		}
+	})
+	m.HandleFunc("POST /api/companies/{cik}/segment-bridge", func(w http.ResponseWriter, r *http.Request) {
+		var inputs valuation.PartsInputs
+		if !decode(w, r, &inputs) {
 			return
 		}
-		if len(ps) > 1 && ps[0].End == ps[1].End {
-			fail(w, 422, "Ambiguous annual revenue period")
+		c, _, t, ok := a.history(w, r)
+		if !ok {
 			return
 		}
-		result, e := valuation.Calculate(c, t, ps[0], config)
+		parts, e := valuation.CombineParts(c, inputs)
 		if e != nil {
 			fail(w, 422, e.Error())
 			return
 		}
-		send(w, 200, result)
+		send(w, 200, map[string]any{"asOf": t, "cik": c.CIK, "model": "Industrial and finance segment bridge / 1.0", "inputs": inputs, "result": parts})
+	})
+	m.HandleFunc("POST /api/companies/{cik}/valuations", a.saveValuation)
+	m.HandleFunc("GET /api/companies/{cik}/valuations", func(w http.ResponseWriter, r *http.Request) {
+		cik := r.PathValue("cik")
+		if !securities.ValidCIK(cik) {
+			fail(w, 400, "Expected ten-digit CIK")
+			return
+		}
+		entries, e := store.ListValuations(r.Context(), a.db, cik)
+		if e != nil {
+			dbError(w, e)
+			return
+		}
+		send(w, 200, entries)
+	})
+	m.HandleFunc("GET /api/companies/{cik}/valuations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if d, ok := a.readDocument(w, r, r.PathValue("id")); ok {
+			send(w, 200, d)
+		}
 	})
 	m.HandleFunc("POST /api/imports", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -222,7 +231,7 @@ func run(ctx context.Context) error {
 		return e
 	}
 	defer db.Close()
-	a := api{db, store.LocalObjects(), func(ctx context.Context, cik string, t time.Time) (securities.Company, []statements.Period, error) {
+	a := api{db, store.LocalObjects(), func(ctx context.Context, cik string, t time.Time) (securities.Company, statements.Snapshot, error) {
 		return store.Snapshot(ctx, db, cik, t)
 	}}
 	srv := http.Server{Addr: ":8080", Handler: a.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 60 * time.Second}

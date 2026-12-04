@@ -149,6 +149,15 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "in": "query",
+            "name": "basisId",
+            "description": "Use the immutable filing snapshot from this saved valuation for the same issuer and cutoff.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "requestBody": {
@@ -302,6 +311,219 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{cik}/valuations": {
+      "get": {
+        "operationId": "listValuations",
+        "summary": "List saved valuations for an issuer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ValuationEntry"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "saveValuation",
+        "summary": "Save a named immutable copy of the verified preview and filing inputs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "basisId",
+            "description": "Use the immutable filing snapshot from this saved valuation for the same issuer and cutoff.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationEntry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveValuation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{cik}/valuations/{id}": {
+      "get": {
+        "operationId": "getValuation",
+        "summary": "Read the original saved document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedValuation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{cik}/segment-bridge": {
+      "post": {
+        "operationId": "segmentBridge",
+        "summary": "Combine dated analyst estimates for a reviewed industrial and finance group in whole USD and shares",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SegmentInputs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Segment equity reconciliation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentBridge"
                 }
               }
             }
@@ -536,13 +758,27 @@
           },
           "applicable": {
             "type": "boolean"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "review": {
+            "$ref": "#/components/schemas/ModelReview"
+          },
+          "basisHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
           "company",
           "periods",
           "asOf",
-          "applicable"
+          "applicable",
+          "basisHash"
         ]
       },
       "Assumptions": {
@@ -771,6 +1007,10 @@
           },
           "completeness": {
             "type": "string"
+          },
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
@@ -785,7 +1025,8 @@
           "warnings",
           "applicability",
           "confidence",
-          "completeness"
+          "completeness",
+          "previewHash"
         ]
       },
       "Job": {
@@ -830,6 +1071,427 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": [
+          "field",
+          "value",
+          "method",
+          "sources"
+        ],
+        "properties": {
+          "field": {
+            "enum": [
+              "margin",
+              "tax",
+              "shares",
+              "bear",
+              "base",
+              "bull"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "Fractional rate or whole shares."
+          },
+          "method": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            }
+          }
+        }
+      },
+      "ModelReview": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "factors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "treatment": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "treatment",
+                "inputs"
+              ]
+            }
+          },
+          "model": {
+            "type": "string"
+          },
+          "financeUnit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "reason",
+          "factors",
+          "model",
+          "financeUnit"
+        ]
+      },
+      "InputOrigin": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "filing",
+              "worksheet",
+              "starting",
+              "fixture"
+            ]
+          },
+          "reserveMillions": {
+            "type": "number",
+            "minimum": 0
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "noncurrent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "InputEvidence": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InputOrigin"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Fact"
+                }
+              }
+            },
+            "required": [
+              "method"
+            ]
+          }
+        ]
+      },
+      "ValuationEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ]
+      },
+      "SavedValuation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "priceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "origins": {
+            "type": "object",
+            "properties": {
+              "years": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "bear": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "base": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "bull": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "margin": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "tax": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "reinvestment": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "wacc": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "terminal": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "excessCash": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "debt": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "otherClaims": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "shares": {
+                "$ref": "#/components/schemas/InputEvidence"
+              },
+              "price": {
+                "$ref": "#/components/schemas/InputEvidence"
+              }
+            },
+            "required": [
+              "years",
+              "bear",
+              "base",
+              "bull",
+              "margin",
+              "tax",
+              "reinvestment",
+              "wacc",
+              "terminal",
+              "excessCash",
+              "debt",
+              "otherClaims",
+              "shares",
+              "price"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "priceDate",
+          "snapshot",
+          "result",
+          "origins"
+        ]
+      },
+      "SaveValuation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "priceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "basisHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "previewHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "origins": {
+            "type": "object",
+            "properties": {
+              "years": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "bear": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "base": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "bull": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "margin": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "tax": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "reinvestment": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "wacc": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "terminal": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "excessCash": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "debt": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "otherClaims": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "shares": {
+                "$ref": "#/components/schemas/InputOrigin"
+              },
+              "price": {
+                "$ref": "#/components/schemas/InputOrigin"
+              }
+            },
+            "required": [
+              "years",
+              "bear",
+              "base",
+              "bull",
+              "margin",
+              "tax",
+              "reinvestment",
+              "wacc",
+              "terminal",
+              "excessCash",
+              "debt",
+              "otherClaims",
+              "shares",
+              "price"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "priceDate",
+          "basisHash",
+          "previewHash",
+          "assumptions",
+          "origins"
+        ]
+      },
+      "SegmentInputs": {
+        "type": "object",
+        "properties": {
+          "industrialEV": {
+            "type": "number"
+          },
+          "industrialCash": {
+            "type": "number",
+            "minimum": 0
+          },
+          "industrialDebt": {
+            "type": "number",
+            "minimum": 0
+          },
+          "financeEquity": {
+            "type": "number"
+          },
+          "otherClaims": {
+            "type": "number"
+          },
+          "shares": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "industrialEV",
+          "industrialCash",
+          "industrialDebt",
+          "financeEquity",
+          "otherClaims",
+          "shares"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentBridge": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cik": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/SegmentInputs"
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "industrialEquity": {
+                "type": "number"
+              },
+              "combinedEquity": {
+                "type": "number"
+              },
+              "perShare": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "industrialEquity",
+              "combinedEquity",
+              "perShare"
+            ]
+          }
+        },
+        "required": [
+          "asOf",
+          "cik",
+          "model",
+          "inputs",
+          "result"
         ]
       }
     }

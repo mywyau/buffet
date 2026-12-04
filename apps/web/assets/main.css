@@ -627,3 +627,46 @@ dialog form {
     padding-block: 0.75rem;
   }
 }
+
+.filing-inputs {
+  margin: 0.85rem 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+  font-size: 0.9rem;
+}
+.filing-inputs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.filing-inputs p {
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+.filing-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.2rem 0;
+}
+.filing-inputs > .table-link {
+  margin-top: 0.6rem;
+}
+.bridge-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.bridge-choice input {
+  width: auto;
+}
+.valuation-archive {
+  margin: 1rem 0;
+}
+.valuation-archive table {
+  margin: 0.75rem 0;
+}
+.changed-input {
+  background: var(--tint);
+}

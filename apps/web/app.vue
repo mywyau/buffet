@@ -282,11 +282,18 @@ const ledger = computed(() => {
           <button class="text-link" @click="initialize">Refresh</button>
         </div>
         <template v-else-if="snapshot && company">
-          <div v-if="!latest" class="empty">
+          <KeepAlive
+            ><ValuationWorkspace
+              v-if="tab === 'Valuation'"
+              :key="cik + cutoff"
+              :snapshot="snapshot"
+              @source="showFacts"
+          /></KeepAlive>
+          <div v-if="!latest && tab !== 'Valuation'" class="empty">
             No eligible annual statements at this cutoff. Select a later date or
             inspect the import status.
           </div>
-          <template v-else>
+          <template v-else-if="latest">
             <template v-if="tab === 'Overview'">
               <div class="section-head">
                 <h2>Financial overview</h2>
@@ -517,19 +524,6 @@ const ledger = computed(() => {
                 </table>
               </div>
             </section>
-            <KeepAlive
-              ><ValuationPanel
-                v-if="tab === 'Valuation'"
-                :key="cik + cutoff"
-                :snapshot="snapshot"
-                @source="
-                  showFacts(
-                    'Starting revenue',
-                    'Reported annual revenue used by this valuation.',
-                    [$event],
-                  )
-                "
-            /></KeepAlive>
             <p v-for="w in latest.warnings" :key="w" class="notice">{{ w }}</p>
           </template></template
         >
@@ -544,7 +538,11 @@ const ledger = computed(() => {
         </div>
         <p>{{ inspect?.formula }}</p>
         <p v-if="inspect?.reason" class="notice">{{ inspect.reason }}</p>
-        <article v-for="f in inspect?.facts" :key="f.metric" class="evidence">
+        <article
+          v-for="f in inspect?.facts"
+          :key="f.metric + f.end + f.accession"
+          class="evidence"
+        >
           <h3>
             {{ labels[f.metric] }} · {{ fmt(Number(f.value), f.unit, true) }}
           </h3>

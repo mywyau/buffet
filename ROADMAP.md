@@ -11,3 +11,7 @@
 
 ## Next release gate
 Reconcile one real operating company, accession by accession, with its filed annual statements, including a comparative restatement and share basis. Verify the live import and rerun it unchanged. Expand quarterly normalization with fiscal calendars, consistent YTD subtraction and TTM tests before adding a second cohort. Introduce bulk archives and approximately 100 US companies only after single-company reconciliation. Freeze mapping versions and curated historical datasets before ranking or backtesting.
+
+## Saved valuations and model applicability
+
+The operating-company model now supports named, immutable valuations, dated quotes, input origins, comparisons and edits using frozen filings. Ford is the first reviewed industrial and finance profile. It exposes a manual segment bridge. Add further profiles only after checking business structure, debt scope and share rights against the issuer’s filings. Segment extraction, independent valuations of the components and archiving specialist worksheets remain future work.

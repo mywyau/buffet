@@ -20,8 +20,8 @@ func TestFixtureToAPI(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	a := api{snapshot: func(_ context.Context, _ string, asOf time.Time) (securities.Company, []statements.Period, error) {
-		return b.Company, statements.History(b.Facts, asOf), nil
+	a := api{snapshot: func(_ context.Context, _ string, asOf time.Time) (securities.Company, statements.Snapshot, error) {
+		return b.Company, statements.Select(b.Facts, asOf), nil
 	}}
 	h := a.routes()
 	call := func(method, path, body string) *httptest.ResponseRecorder {
@@ -35,6 +35,18 @@ func TestFixtureToAPI(t *testing.T) {
 	const asOf = "?asOf=2025-03-01T23:59:59Z"
 	if w := call("GET", path+asOf, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "280000000") {
 		t.Fatal(w.Code, w.Body.String())
+	}
+	snapshot := call("GET", path+asOf, "")
+	var refs struct {
+		Suggestions []valuation.Suggestion `json:"suggestions"`
+	}
+	if e := json.Unmarshal(snapshot.Body.Bytes(), &refs); e != nil || len(refs.Suggestions) != 4 {
+		t.Fatalf("fixture filing inputs: %+v, %v", refs, e)
+	}
+	for _, s := range refs.Suggestions {
+		if len(s.Sources) == 0 || s.Sources[0].Hash == "" {
+			t.Fatal("missing source for", s.Field)
+		}
 	}
 	body := `{"years":5,"bear":0.01,"base":0.05,"bull":0.09,"margin":0.18,"tax":0.25,"reinvestment":0.3,"wacc":0.1,"terminal":0.02,"excessCash":20000000,"debt":42000000,"otherClaims":0,"shares":10000000,"price":32}`
 	w := call("POST", path+"/valuation"+asOf, body)

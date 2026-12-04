@@ -60,6 +60,19 @@ func TestPostgresImportAndRevision(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	// A cover-page date rarely coincides with a fiscal year end.
+	f := b.Facts[0]
+	f.Metric = "shares_outstanding"
+	f.Tag = "dei:EntityCommonStockSharesOutstanding"
+	f.Unit = "shares"
+	f.Start = ""
+	f.End = "2024-04-24"
+	f.Filed = "2024-05-01"
+	f.Form = "10-Q"
+	f.Accession = "0000000000-24-000088"
+	f.Value = "10000001"
+	f.Available = time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
+	b.Facts = append(b.Facts, f)
 	for i := 0; i < 2; i++ {
 		id, e := jobs.Enqueue(ctx, db, b.Company.CIK)
 		if e != nil {
@@ -84,7 +97,7 @@ func TestPostgresImportAndRevision(t *testing.T) {
 		}
 	}
 	var count int
-	if e = db.QueryRow(ctx, "SELECT count(*) FROM observation").Scan(&count); e != nil || count != 85 {
+	if e = db.QueryRow(ctx, "SELECT count(*) FROM observation").Scan(&count); e != nil || count != 86 {
 		t.Fatal(count, e)
 	}
 	companies, e := store.Companies(ctx, db)
@@ -96,8 +109,15 @@ func TestPostgresImportAndRevision(t *testing.T) {
 		want  string
 	}{{time.March, "46000000"}, {time.May, "44000000"}} {
 		c, p, e := store.Snapshot(ctx, db, b.Company.CIK, time.Date(2024, s.month, 1, 0, 0, 0, 0, time.UTC))
-		if e != nil || c.CIK != b.Company.CIK || len(p) != 5 || p[0].Facts["operating_income"].Value != s.want {
+		if e != nil || c.CIK != b.Company.CIK || len(p.Periods) != 5 || p.Periods[0].Facts["operating_income"].Value != s.want {
 			t.Fatal(c, p, e)
 		}
+		if s.month == time.March && p.ReportedShares != nil {
+			t.Error("future quarterly shares visible")
+		}
+		if s.month == time.May && (p.ReportedShares == nil || p.ReportedShares.Value != "10000001") {
+			t.Error("missing dated quarterly shares")
+		}
+
 	}
 }

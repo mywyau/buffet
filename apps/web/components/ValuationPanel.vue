@@ -2,50 +2,27 @@
 import {
   research,
   type Snapshot,
+  type Origin,
+  type Origins,
+  type SavedValuation,
+  type ValuationEntry,
   type Fact,
+  type FilingSuggestion,
   type Assumptions,
   type Result,
 } from "../../../packages/api-client";
 import { fmt, message } from "../utils/display";
-const props = defineProps<{ snapshot: Snapshot }>();
-const emit = defineEmits<{ source: [Fact] }>();
-type Field = {
-  key: keyof Assumptions;
-  label: string;
-  percent?: boolean;
-  group: string;
-};
-const fields: Field[] = [
-  { key: "bear", label: "Bear growth", percent: true, group: "Forecast" },
-  { key: "base", label: "Base growth", percent: true, group: "Forecast" },
-  { key: "bull", label: "Bull growth", percent: true, group: "Forecast" },
-  { key: "years", label: "Forecast years", group: "Forecast" },
-  {
-    key: "margin",
-    label: "Operating margin",
-    percent: true,
-    group: "Forecast",
-  },
-  { key: "tax", label: "Tax rate", percent: true, group: "Forecast" },
-  {
-    key: "reinvestment",
-    label: "Reinvestment / NOPAT",
-    percent: true,
-    group: "Discounting",
-  },
-  { key: "wacc", label: "WACC", percent: true, group: "Discounting" },
-  {
-    key: "terminal",
-    label: "Terminal growth",
-    percent: true,
-    group: "Discounting",
-  },
-  { key: "price", label: "Market price / share ($)", group: "Equity bridge" },
-  { key: "shares", label: "Common-equivalent shares", group: "Equity bridge" },
-  { key: "debt", label: "Debt ($)", group: "Equity bridge" },
-  { key: "excessCash", label: "Excess cash ($)", group: "Equity bridge" },
-  { key: "otherClaims", label: "Other net claims ($)", group: "Equity bridge" },
-];
+import { fields } from "../utils/valuationFields";
+const props = defineProps<{
+  snapshot: Snapshot;
+  seed?: SavedValuation;
+  basisId?: number;
+}>();
+const emit = defineEmits<{
+  calculated: [result: Result | null, priceDate: string];
+  saved: [entry: ValuationEntry];
+  source: [title: string, method: string, facts: Fact[]];
+}>();
 const fixture = props.snapshot.company.source === "fixture";
 const input = reactive<Record<keyof Assumptions, string | number>>({
   bear: 1,
@@ -63,10 +40,94 @@ const input = reactive<Record<keyof Assumptions, string | number>>({
   excessCash: fixture ? 20000000 : "",
   otherClaims: fixture ? 0 : "",
 });
+const origins = reactive({} as Origins);
+const pristine = new Set<keyof Assumptions>();
+for (const f of fields) {
+  const note = props.seed?.origins[f.key];
+  origins[f.key] = note
+    ? {
+        kind: note.kind,
+        reserveMillions: note.reserveMillions,
+        current: note.current,
+        noncurrent: note.noncurrent,
+      }
+    : {
+        kind:
+          f.group === "Equity bridge"
+            ? fixture
+              ? "fixture"
+              : "manual"
+            : "starting",
+      };
+  if (props.seed) {
+    const n = props.seed.result.assumptions[f.key];
+    input[f.key] = f.percent ? n * 100 : n;
+    pristine.add(f.key);
+  }
+}
+const priceDate = ref(
+  props.seed?.priceDate ?? (fixture ? props.snapshot.asOf.slice(0, 10) : ""),
+);
+const saveName = ref(""),
+  saving = ref(false),
+  saveMessage = ref("");
+function setInput(
+  key: keyof Assumptions,
+  value: number | string,
+  origin: Origin,
+) {
+  input[key] = value;
+  origins[key] = origin;
+  pristine.delete(key);
+  saveMessage.value = "";
+}
+async function save() {
+  if (!result.value || saving.value) return;
+  saving.value = true;
+  saveMessage.value = "";
+  try {
+    const entry = await research.saveValuation(
+      props.snapshot.company.cik,
+      props.snapshot.asOf,
+      {
+        name: saveName.value.trim(),
+        priceDate: priceDate.value,
+        basisHash: props.snapshot.basisHash,
+        previewHash: result.value.previewHash,
+        assumptions: result.value.assumptions,
+        origins,
+      },
+      props.basisId,
+    );
+    saveMessage.value = "Saved " + entry.name;
+    saveName.value = "";
+    emit("saved", entry);
+  } catch (e) {
+    saveMessage.value = message(e);
+  } finally {
+    saving.value = false;
+  }
+}
+const suggestions = computed(() => props.snapshot.suggestions ?? []);
+function fieldName(s: FilingSuggestion) {
+  return fields.find((f) => f.key === s.field)?.label ?? s.field;
+}
+function applyReported() {
+  for (const s of suggestions.value) {
+    setInput(
+      s.field,
+      s.field === "shares" ? s.value : Number((s.value * 100).toFixed(6)),
+      { kind: "filing" },
+    );
+  }
+}
 const result = ref<Result | null>(null),
   error = ref(""),
   busy = ref(false),
   selected = ref("Base");
+watch([result, priceDate], ([r, d]) => emit("calculated", r, d), {
+  immediate: true,
+});
 const active = computed(() =>
   result.value?.scenarios.find((s) => s.name === selected.value),
 );
@@ -88,14 +149,18 @@ watch(
       error.value = "An eligible annual revenue observation is required.";
       return;
     }
-    if (fields.some((f) => input[f.key] === "")) {
+    const missing = fields.filter((f) => input[f.key] === "");
+    if (missing.length) {
       error.value =
-        "Enter the dated market price, share count and equity bridge to value this company.";
+        "Still needed: " + missing.map((f) => f.label).join(", ") + ".";
       return;
     }
     const assumptions = {} as Assumptions;
     for (const f of fields)
-      assumptions[f.key] = Number(input[f.key]) / (f.percent ? 100 : 1);
+      assumptions[f.key] =
+        props.seed && pristine.has(f.key)
+          ? props.seed.result.assumptions[f.key]
+          : Number(input[f.key]) / (f.percent ? 100 : 1);
     busy.value = true;
     timer = setTimeout(async () => {
       try {
@@ -103,6 +168,7 @@ watch(
           props.snapshot.company.cik,
           props.snapshot.asOf,
           assumptions,
+          props.basisId,
         );
         if (n === revision) result.value = v;
       } catch (e) {
@@ -137,23 +203,116 @@ onBeforeUnmount(() => {
         }}
         Forecast rates are editable analyst hypotheses.
       </p>
+      <p>
+        <strong>{{ snapshot.company.name }}</strong> ·
+        {{ snapshot.company.tickers.join(" / ") }} · as of
+        {{ snapshot.asOf.slice(0, 10) }}
+      </p>
+      <details open class="filing-inputs">
+        <summary>Start from this company's filings</summary>
+        <template v-if="suggestions.length">
+          <p>
+            These are historical starting points. Click a value to inspect its
+            source before applying it to the forecast.
+          </p>
+          <div v-for="s in suggestions" :key="s.field" class="filing-row">
+            <span>{{ fieldName(s) }}</span>
+            <button
+              type="button"
+              class="text-link"
+              @click="emit('source', fieldName(s), s.method, s.sources)"
+            >
+              {{
+                s.field === "shares"
+                  ? fmt(s.value, "shares")
+                  : fmt(s.value, "percent")
+              }}
+            </button>
+          </div>
+          <button type="button" class="table-link" @click="applyReported">
+            Apply these {{ suggestions.length }} inputs
+          </button>
+          <p>Applying replaces the listed inputs only.</p>
+        </template>
+        <p v-else>
+          No eligible filing suggestions are available at this cutoff.
+        </p>
+      </details>
+      <details class="filing-inputs">
+        <summary>How do I choose the other inputs?</summary>
+        <p>
+          <strong>Growth and years.</strong> Imagine sales under a weak,
+          ordinary and strong outcome. Choose how long the business can sustain
+          those rates before it matures.
+        </p>
+        <p>
+          <strong>Operating margin and tax.</strong> Margin is how much
+          operating profit remains from each dollar of sales. Check several
+          normal years. Tax is the share of profit paid in taxes.
+        </p>
+        <p>
+          <strong>Reinvestment.</strong> Estimate how much after-tax operating
+          profit the business needs to put back into equipment, facilities and
+          working capital to support that growth.
+        </p>
+        <p>
+          <strong>WACC and terminal growth.</strong> WACC is the return
+          shareholders and lenders together require. A higher rate reduces what
+          future cash is worth today. Terminal growth is the sustainable yearly
+          pace after the forecast. Keep it below WACC.
+        </p>
+        <p>
+          <strong>Price and shares.</strong> Use a share price observed on the
+          cutoff date and a share count on the same split basis. Check for share
+          issues or buybacks since the filing.
+        </p>
+        <p>
+          <strong>Debt, excess cash and other claims.</strong> Check the latest
+          balance sheet and notes. Include short- and long-term borrowing once.
+          Subtract the cash needed to run the business from available cash and
+          eligible investments. Other claims can include preferred stock or
+          minority interests. Enter zero only after checking.
+        </p>
+      </details>
       <fieldset
         v-for="group in ['Forecast', 'Discounting', 'Equity bridge']"
         :key="group"
       >
         <legend>{{ group }}</legend>
+        <EquityBridgeHelper
+          v-if="group === 'Equity bridge' && snapshot.applicable"
+          :snapshot="snapshot"
+          :saved-cash="seed?.origins.excessCash"
+          @apply="setInput"
+          @source="
+            (title, method, facts) => emit('source', title, method, facts)
+          "
+        />
         <div class="input-grid">
           <label
             v-for="f in fields.filter((x) => x.group === group)"
             :key="f.key"
             >{{ f.label }}{{ f.percent ? " (%)" : ""
             }}<input
-              v-model="input[f.key]"
+              :value="input[f.key]"
+              @input="
+                setInput(f.key, ($event.target as HTMLInputElement).value, {
+                  kind: 'manual',
+                })
+              "
               type="number"
               step="any"
               :aria-label="f.label"
           /></label>
         </div>
+        <label v-if="group === 'Equity bridge'"
+          >Market price date
+          <input
+            v-model="priceDate"
+            type="date"
+            :max="snapshot.asOf.slice(0, 10)"
+          />
+        </label>
       </fieldset>
     </div>
     <div class="model-results">
@@ -206,11 +365,50 @@ onBeforeUnmount(() => {
               ><b>{{ fmt(result.impliedGrowth, "percent") }}</b>
             </p>
           </div>
-          <button class="text-link" @click="emit('source', result.input)">
+          <button
+            class="text-link"
+            @click="
+              emit(
+                'source',
+                'Starting revenue',
+                'Reported annual revenue used by this valuation.',
+                [result.input],
+              )
+            "
+          >
             Inspect starting revenue
           </button>
         </template>
       </section>
+      <form v-if="result" class="panel" @submit.prevent="save">
+        <h2>Save valuation</h2>
+        <label
+          >Valuation name<input
+            v-model="saveName"
+            required
+            maxlength="100"
+            placeholder="e.g. After annual results"
+        /></label>
+        <p
+          v-if="!priceDate || priceDate > snapshot.asOf.slice(0, 10)"
+          class="notice"
+        >
+          Enter the date of your market price in Equity bridge. It must be on or
+          before the valuation cutoff.
+        </p>
+        <button
+          class="table-link"
+          :disabled="
+            saving ||
+            !saveName.trim() ||
+            !priceDate ||
+            priceDate > snapshot.asOf.slice(0, 10)
+          "
+        >
+          {{ saving ? "Saving…" : "Save valuation" }}
+        </button>
+        <p v-if="saveMessage" role="status">{{ saveMessage }}</p>
+      </form>
       <section v-if="active && result" class="panel">
         <div class="panel-head">
           <h2>{{ selected }} forecast</h2>

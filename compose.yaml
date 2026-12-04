@@ -1,0 +1,67 @@
+name: hypnoshroom
+x-backend: &backend
+  image: hypnoshroom-backend:local
+  pull_policy: never
+  environment: &server-env
+    DATABASE_URL: postgres://research:${POSTGRES_PASSWORD:-localresearch}@db:5432/research?sslmode=disable
+    S3_ENDPOINT: http://objects:8333
+    S3_BUCKET: raw-filings
+    AWS_ACCESS_KEY_ID: localresearch
+    AWS_SECRET_ACCESS_KEY: ${OBJECT_SECRET:-local-only-object-secret}
+    SEC_USER_AGENT: ${SEC_USER_AGENT:-}
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    objects:
+      condition: service_started
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: research
+      POSTGRES_DB: research
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localresearch}
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "research", "-d", "research"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  objects:
+    image: chrislusf/seaweedfs:4.56
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0"]
+    environment:
+      AWS_ACCESS_KEY_ID: localresearch
+      AWS_SECRET_ACCESS_KEY: ${OBJECT_SECRET:-local-only-object-secret}
+      S3_BUCKET: raw-filings
+    volumes: [raw-data:/data]
+  api:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: infrastructure/go.Dockerfile
+    command: ["/app/api"]
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 4s
+      timeout: 3s
+      retries: 45
+  worker:
+    <<: *backend
+    command: ["/app/worker"]
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/web.Dockerfile
+    environment:
+      NUXT_API_ORIGIN: http://api:8080
+      NITRO_HOST: 0.0.0.0
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pg-data: {}
+  raw-data: {}

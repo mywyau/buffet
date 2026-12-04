@@ -1,0 +1,837 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hypnoshroom Capital research API",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check database readiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies": {
+      "get": {
+        "operationId": "companies",
+        "summary": "List imported issuers and current metadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Company"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{cik}": {
+      "get": {
+        "operationId": "snapshot",
+        "summary": "Annual financial history available by cutoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{cik}/valuation": {
+      "post": {
+        "operationId": "valuation",
+        "summary": "Calculate FCFF scenarios for latest eligible annual period",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cik",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Assumptions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports": {
+      "post": {
+        "operationId": "enqueue",
+        "summary": "Queue import or return matching active job",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cik": {
+                    "type": "string",
+                    "pattern": "^[0-9]{10}$"
+                  }
+                },
+                "required": [
+                  "cik"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/{id}": {
+      "get": {
+        "operationId": "job",
+        "summary": "Read import checkpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/raw/{hash}": {
+      "get": {
+        "operationId": "raw",
+        "summary": "Download checksum-verified original provider response",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Validation, availability or storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Company": {
+        "type": "object",
+        "properties": {
+          "cik": {
+            "type": "string",
+            "pattern": "^[0-9]{10}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sic": {
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "tickers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exchanges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "enum": [
+              "sec",
+              "fixture"
+            ]
+          }
+        },
+        "required": [
+          "cik",
+          "name",
+          "sic",
+          "industry",
+          "tickers",
+          "exchanges",
+          "source"
+        ]
+      },
+      "Fact": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "USD",
+              "shares"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "form": {
+            "type": "string"
+          },
+          "accession": {
+            "type": "string"
+          },
+          "filed": {
+            "type": "string",
+            "format": "date"
+          },
+          "available": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "Original reported decimal in canonical units. No scale conversion."
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "fy": {
+            "type": "integer"
+          },
+          "fp": {
+            "type": "string"
+          },
+          "submissionHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "metric",
+          "tag",
+          "unit",
+          "end",
+          "form",
+          "accession",
+          "filed",
+          "available",
+          "basis",
+          "value",
+          "hash"
+        ]
+      },
+      "Metric": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "formula",
+          "inputs",
+          "format",
+          "value"
+        ]
+      },
+      "Period": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "facts": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Fact"
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "facts",
+          "metrics",
+          "warnings"
+        ]
+      },
+      "Snapshot": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "applicable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "company",
+          "periods",
+          "asOf",
+          "applicable"
+        ]
+      },
+      "Assumptions": {
+        "type": "object",
+        "properties": {
+          "years": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "bear": {
+            "type": "number"
+          },
+          "base": {
+            "type": "number"
+          },
+          "bull": {
+            "type": "number"
+          },
+          "margin": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "number"
+          },
+          "reinvestment": {
+            "type": "number"
+          },
+          "wacc": {
+            "type": "number"
+          },
+          "terminal": {
+            "type": "number"
+          },
+          "excessCash": {
+            "type": "number"
+          },
+          "debt": {
+            "type": "number"
+          },
+          "otherClaims": {
+            "type": "number"
+          },
+          "shares": {
+            "type": "number"
+          },
+          "price": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "years",
+          "bear",
+          "base",
+          "bull",
+          "margin",
+          "tax",
+          "reinvestment",
+          "wacc",
+          "terminal",
+          "excessCash",
+          "debt",
+          "otherClaims",
+          "shares",
+          "price"
+        ],
+        "additionalProperties": false,
+        "description": "Rates are fractions. Money in whole nominal USD. Each field must be explicitly supplied. FINANCIAL_FORMULAS.md documents the model."
+      },
+      "Forecast": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "revenue": {
+            "type": "number"
+          },
+          "ebit": {
+            "type": "number"
+          },
+          "nopat": {
+            "type": "number"
+          },
+          "reinvestment": {
+            "type": "number"
+          },
+          "fcff": {
+            "type": "number"
+          },
+          "pv": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "year",
+          "revenue",
+          "ebit",
+          "nopat",
+          "reinvestment",
+          "fcff",
+          "pv"
+        ]
+      },
+      "Scenario": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": [
+              "Bear",
+              "Base",
+              "Bull"
+            ]
+          },
+          "growth": {
+            "type": "number"
+          },
+          "terminalPV": {
+            "type": "number"
+          },
+          "ev": {
+            "type": "number"
+          },
+          "equity": {
+            "type": "number"
+          },
+          "perShare": {
+            "type": "number"
+          },
+          "upside": {
+            "type": "number"
+          },
+          "safety": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "forecast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Forecast"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "growth",
+          "terminalPV",
+          "ev",
+          "equity",
+          "perShare",
+          "upside",
+          "safety",
+          "forecast"
+        ]
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "cik": {
+            "type": "string",
+            "pattern": "^[0-9]{10}$"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "input": {
+            "$ref": "#/components/schemas/Fact"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            }
+          },
+          "sensitivity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "wacc": {
+                  "type": "number"
+                },
+                "terminal": {
+                  "type": "number"
+                },
+                "perShare": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "wacc",
+                "terminal",
+                "perShare"
+              ]
+            }
+          },
+          "impliedGrowth": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applicability": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "completeness": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "cik",
+          "asOf",
+          "input",
+          "assumptions",
+          "scenarios",
+          "sensitivity",
+          "impliedGrowth",
+          "warnings",
+          "applicability",
+          "confidence",
+          "completeness"
+        ]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "cik": {
+            "type": "string",
+            "pattern": "^[0-9]{10}$"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cik",
+          "provider",
+          "status",
+          "detail"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

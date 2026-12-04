@@ -1,0 +1,49 @@
+name: Research platform
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  financial-engine:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: research
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: research
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://research:ci@localhost:5432/research?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+      - run: test -z "$(gofmt -l apps internal migrations datasets)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+  local-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: apps/web
+        run: npm install --package-lock-only --no-audit --no-fund
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 180
+      - run: python3 infrastructure/smoke.py
+      - working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v

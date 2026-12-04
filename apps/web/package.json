@@ -1,0 +1,26 @@
+{
+  "name": "hypnoshroom-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "typecheck": "nuxt typecheck",
+    "build": "nuxt build",
+    "lint": "prettier --check . ../../packages/api-client",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@nuxt/ui": "3.3.7",
+    "echarts": "6.1.0",
+    "nuxt": "3.21.11",
+    "tailwindcss": "4.3.5",
+    "vue": "3.5.41",
+    "vue-router": "4.6.4"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vue-tsc": "3.3.14",
+    "@playwright/test": "1.62.1"
+  }
+}
